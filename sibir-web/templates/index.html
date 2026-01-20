@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>SIBIR Online Interpreter</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        [data-theme="light"] {
+            --body-bg: #f4f7fa;
+            --body-color: #2c3e50;
+            --header-bg: linear-gradient(135deg, #007bff, #00c6ff);
+            --header-color: #fff;
+            --editor-bg: #ffffff;
+            --editor-shadow: 0 6px 18px rgba(0, 123, 255, 0.1);
+            --textarea-bg: #f9fafb;
+            --textarea-border: #d1d5db;
+            --button-bg: #60a5fa;
+            --button-hover: #3b82f6;
+            --console-bg: #f1f5f9;
+            --console-color: #334155;
+            --help-bg: #e2e8f0;
+            --error-color: #ef4444;
+            --waiting-color: #8b5cf6;
+        }
+        [data-theme="dark"] {
+            --body-bg: #0f172a;
+            --body-color: #e2e8f0;
+            --header-bg: linear-gradient(135deg, #1e3a8a, #3b82f6);
+            --header-color: #fff;
+            --editor-bg: #1e293b;
+            --editor-shadow: 0 6px 18px rgba(30, 58, 138, 0.3);
+            --textarea-bg: #334155;
+            --textarea-border: #475569;
+            --button-bg: #1d4ed8;
+            --button-hover: #1e40af;
+            --console-bg: #1f2937;
+            --console-color: #cbd5e1;
+            --help-bg: #334155;
+            --error-color: #f87171;
+            --waiting-color: #a78bfa;
+        }
+        body {
+            font-family: 'Fira Code', monospace;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            background: var(--body-bg);
+            color: var(--body-color);
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+        header {
+            padding: 20px;
+            background: var(--header-bg);
+            color: var(--header-color);
+            text-align: center;
+            font-size: 1.6em;
+            font-weight: 700;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            border-bottom-left-radius: 12px;
+            border-bottom-right-radius: 12px;
+        }
+        main {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            padding: 25px;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        #editor, #console {
+            display: flex;
+            flex-direction: column;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: var(--editor-shadow);
+        }
+        #editor {
+            background: var(--editor-bg);
+            padding: 20px;
+        }
+        #console {
+            background: var(--console-bg);
+            color: var(--console-color);
+            padding: 20px;
+            font-size: 1.05em;
+        }
+        h3 {
+            margin-bottom: 12px;
+            color: inherit;
+            font-size: 1.2em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+        #code-editor {
+            flex: 1;
+            min-height: 300px;
+        }
+        .cm-content, .cm-line {
+            font-size: 1.05em;
+        }
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            background: var(--button-bg);
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        button:hover {
+            background: var(--button-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        select {
+            padding: 10px 20px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.2);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            transition: background 0.2s;
+            appearance: none;
+            font-weight: 600;
+        }
+        select:hover { background: rgba(255,255,255,0.3); }
+        select option { background: var(--editor-bg); color: var(--body-color); }
+        .buttons { display: flex; gap: 12px; margin-top: 12px; }
+        #input-field { display: none; margin-top: 12px; }
+        #input-field label { color: var(--console-color); display: block; margin-bottom: 6px; font-weight: 500; }
+        .input-group { display: flex; gap: 10px; }
+        .input-group input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid var(--textarea-border);
+            font-family: 'Fira Code', monospace;
+            background: var(--textarea-bg);
+            color: var(--body-color);
+        }
+        .input-group input:focus {
+            border-color: var(--button-bg);
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.25);
+        }
+        #help {
+            margin-top: 25px;
+            background: var(--help-bg);
+            padding: 15px;
+            border-radius: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-size: 0.9em;
+            display: none;
+        }
+        #help.visible { display: block; }
+        #help h4 { margin-bottom: 10px; font-size: 1.05em; font-weight: 600; }
+        #help ul { list-style-type: disc; margin-left: 25px; margin-bottom: 10px; }
+        #output {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-size: 1.05em;
+            background: var(--textarea-bg);
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        @media (max-width: 768px) {
+            main { grid-template-columns: 1fr; gap: 25px; padding: 15px; }
+            header { font-size: 1.3em; padding: 15px; }
+        }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "codemirror/": "https://deno.land/x/codemirror_esm@v6.0.1/esm/"
+            }
+        }
+    </script>
+</head>
+<body data-theme="light">
+<header>SIBIR Online Interpreter
+    <select id="theme-select">
+        <option value="light">Светлая</option>
+        <option value="dark">Темная</option>
+    </select>
+</header>
+<main>
+    <div id="editor">
+        <h3>Code Editor</h3>
+        <div id="code-editor"></div>
+        <div class="buttons">
+            <button onclick="runCode()">▶ Run</button>
+            <button onclick="resetCode()">⟳ Reset</button>
+            <button onclick="clearOutput()">🗑 Clear Output</button>
+            <button onclick="toggleHelp()">? Help</button>
+        </div>
+        <div id="help">
+            <h4>Справка по синтаксису:</h4>
+            <ul>
+                <li><b>si.program NAME</b> — объявление программы (ничего не делает, просто метка)</li>
+                <li><b>si.print(EXPR)</b> — вывод значения выражения</li>
+                <li><b>si.let VAR = EXPR</b> — объявление переменной и присваивание</li>
+                <li><b>si.let VAR</b> — объявление переменной без значения (значение: null)</li>
+                <li><b>VAR = EXPR</b> — присваивание существующей переменной</li>
+
+                <li><b>si.input("PROMPT")</b> — запрос ввода; PROMPT может быть строкой или выражением</li>
+                <li><b>val = si.input()</b> — ввод без текста подсказки</li>
+
+                <li><b>si.while CONDITION ... si.end</b> — цикл while</li>
+                <li><b>si.if CONDITION ... si.end</b> — условный оператор</li>
+                <li><b>si.elif CONDITION</b> — ветка elseif</li>
+                <li><b>si.else</b> — ветка else</li>
+
+                <li>Булевы константы: <b>si.true</b>, <b>si.false</b></li>
+                <li>Константа null: <b>si.null</b></li>
+
+                <li><b>si.num(value)</b> — приводение к числу (int/float)</li>
+
+                <li><b>Операции:</b>
+                    <ul>
+                        <li>Арифметика: <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code></li>
+                        <li>Строки можно складывать через <code>+</code></li>
+                        <li>Сравнения: <code>==</code>, <code>!=</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code></li>
+                        <li>Логические операции: <code>and</code>, <code>or</code>, <code>not</code></li>
+                    </ul>
+                </li>
+
+                <li><b>Правила:</b>
+                    <ul>
+                        <li>Переменные нельзя называть, начиная с <code>__</code></li>
+                        <li>Комментарии — строки, начинающиеся с <code>#</code></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+    <div id="console">
+        <h3>Output</h3>
+        <div id="output"></div>
+        <div id="input-field">
+            <label id="prompt-label"></label>
+            <div class="input-group">
+                <input type="text" id="user-input" onkeypress="if(event.key==='Enter') submitInput()">
+                <button onclick="submitInput()">OK</button>
+            </div>
+        </div>
+    </div>
+</main>
+<script type="module">
+    import {basicSetup, EditorView} from "codemirror/codemirror/dist/index.js";
+    import {EditorState, Compartment} from "codemirror/state/dist/index.js";
+    import {oneDark} from "codemirror/theme-one-dark/dist/index.js";
+
+    const themeCompartment = new Compartment();
+    const initialCode = `si.program Hello\nsi.print("Привет из SIBIR!")\nsi.let x = 5\nsi.while x > 0\n si.print("Счет: " + x)\n x = x - 1\nsi.end`;
+
+    let startState = EditorState.create({
+        doc: initialCode,
+        extensions: [
+            basicSetup,
+            themeCompartment.of([])
+        ]
+    });
+
+    let view = new EditorView({
+        state: startState,
+        parent: document.getElementById('code-editor')
+    });
+
+    window.view = view;
+    window.initialCode = initialCode;
+
+    window.updateEditorTheme = function(isDark) {
+        view.dispatch({
+            effects: themeCompartment.reconfigure(isDark ? oneDark : [])
+        });
+    };
+
+    const currentTheme = document.body.getAttribute('data-theme');
+    updateEditorTheme(currentTheme === 'dark');
+</script>
+<script>
+    const body = document.body;
+    let theme = localStorage.getItem('theme') || 'light';
+    body.setAttribute('data-theme', theme);
+    const select = document.getElementById('theme-select');
+    select.value = theme;
+
+    select.addEventListener('change', () => {
+        const newTheme = select.value;
+        body.setAttribute('data-theme', newTheme);
+        localStorage.setItem('theme', newTheme);
+        window.updateEditorTheme(newTheme === 'dark');
+    });
+
+    function toggleHelp() {
+        document.getElementById('help').classList.toggle('visible');
+    }
+
+    let pendingInputs = [];
+
+    function appendOutput(html) {
+        const out = document.getElementById('output');
+        out.innerHTML += html;
+        out.scrollTop = out.scrollHeight;
+    }
+
+    function runCode() {
+        const code = window.view.state.doc.toString();
+        fetch('/run', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({code: code, inputs: pendingInputs})
+        }).then(res => res.json()).then(data => {
+            if (data.needs_input) {
+                document.getElementById('prompt-label').textContent = data.prompt;
+                document.getElementById('input-field').style.display = 'block';
+                appendOutput('<p style="color: var(--waiting-color);">Waiting for input...</p>');
+            } else if (data.error) {
+                appendOutput('<p style="color: var(--error-color);">Error: ' + data.error + '</p>');
+                pendingInputs = []; // Сброс на ошибке (опционально)
+            } else {
+                appendOutput('<pre>' + data.output + '</pre>');
+                pendingInputs = []; // Сброс только после полного выполнения
+            }
+        }).catch(err => {
+            appendOutput('<p style="color: var(--error-color);">Network error: ' + err + '</p>');
+            pendingInputs = []; // Сброс на сетевой ошибке
+        });
+    }
+
+    function submitInput() {
+        const val = document.getElementById('user-input').value;
+        pendingInputs.push(val);
+        document.getElementById('user-input').value = '';
+        document.getElementById('input-field').style.display = 'none';
+        runCode();
+    }
+
+    function resetCode() {
+        window.view.dispatch({
+            changes: {from: 0, to: window.view.state.doc.length, insert: window.initialCode}
+        });
+        document.getElementById('output').innerHTML = '';
+        pendingInputs = []; // Сброс вводов при ресете кода
+    }
+
+    function clearOutput() {
+        document.getElementById('output').innerHTML = '';
+        pendingInputs = []; // Сброс вводов при очистке вывода (опционально, но логично)
+    }
+</script>
+</body>
+</html>
